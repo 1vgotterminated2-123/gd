@@ -55,6 +55,15 @@ label.mh-chk input[type="checkbox"]{width:15px;height:15px;margin:0;accent-color
 #cheatHud.bl{top:auto;bottom:28px;left:8px}
 #cheatHud.br{top:auto;bottom:28px;left:auto;right:8px;text-align:right}
 #cheatHud b{color:#62e6b5}#cheatHud .warn{color:#ff7a59;font-weight:700}
+/* Macro Dialog & Editor */
+#macroDlg{width:min(720px,96vw);background:#120f2b;border:2px solid #62e6b5;box-shadow:0 16px 48px rgba(0,0,0,.85)}
+.mc-table-wrap{max-height:220px;overflow:auto;border:1px solid #3c347a;border-radius:6px;background:#0d0b22;margin:6px 0}
+.mc-table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}
+.mc-table th{position:sticky;top:0;background:#221d52;padding:5px 6px;border-bottom:1px solid #4a428f;color:#ffd35a}
+.mc-table td{padding:3px 6px;border-bottom:1px solid rgba(255,255,255,.07)}
+.mc-table tr.cur{background:rgba(98,230,181,.2)}
+.mc-table input,.mc-table select{padding:2px 4px;font-size:12px;border-width:1px}
+.mc-saved-row{display:flex;gap:6px;align-items:center;background:#1b1742;padding:4px 8px;border-radius:6px;border:1px solid #3c347a;margin:3px 0}
 </style></head><body>
 <div class="bar" id="top">
 <input type="text" id="name" value="My level" maxlength="40" aria-label="Level name">
@@ -245,6 +254,74 @@ label.mh-chk input[type="checkbox"]{width:15px;height:15px;margin:0;accent-color
     </div>
     <div style="margin-top:8px">
       <button type="button" id="mhResetAll">Reset All Hacks to Default</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- TAS Macro Recorder, Player, Editor & Manager Dialog -->
+<dialog id="macroDlg">
+  <div class="mh-head">
+    <h3 style="color:#62e6b5">🤖 TAS MACRO BOT &amp; EDITOR</h3>
+    <div style="margin:0">
+      <span style="font-size:12px;opacity:.75">Shortcut: <b>B</b></span>
+      <button onclick="$('macroDlg').close()">Close</button>
+    </div>
+  </div>
+  <div class="mh-box">
+    <h4>Bot Mode &amp; Controls</h4>
+    <div>
+      <span class="row-lbl" style="min-width:75px">Mode:</span>
+      <select id="mcMode" style="flex:1">
+        <option value="off">Off (Normal Manual Play)</option>
+        <option value="rec">Record (Capture Inputs + Practice Splice)</option>
+        <option value="play">Playback (Auto-Play Macro)</option>
+      </select>
+      <button type="button" id="mcPlayNow" class="go">Play Macro Now</button>
+      <button type="button" id="mcClearBtn">Clear</button>
+    </div>
+    <div>
+      <span class="row-lbl" style="min-width:75px">Name:</span>
+      <input type="text" id="mcName" value="My Macro" maxlength="40" style="flex:1">
+      <span class="row-lbl" style="min-width:65px">Sync By:</span>
+      <select id="mcSyncBy" title="Tick is frame-exact; X-Pos adapts across start positions">
+        <option value="tick" selected>Physics Tick (Exact)</option>
+        <option value="x">Player X Position</option>
+      </select>
+    </div>
+    <div style="font-size:12px;opacity:.85" id="mcStats">Inputs: 0 | Recorded TPS: 240 | Level: My level</div>
+  </div>
+
+  <div class="mh-box" style="margin-top:8px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 4px">
+      <h4 style="margin:0;border:0;padding:0">Macro Timeline Editor</h4>
+      <div style="margin:0;gap:4px">
+        <button type="button" id="mcAddEvt">+ Add Event</button>
+        <button type="button" id="mcShiftTick">Shift Ticks</button>
+        <button type="button" id="mcCleanBtn" title="Remove duplicate consecutive states">Clean</button>
+      </div>
+    </div>
+    <div class="mc-table-wrap">
+      <table class="mc-table">
+        <thead><tr><th>#</th><th>Tick</th><th>X Pos</th><th>Action</th><th>Hold (ticks)</th><th>Edit</th></tr></thead>
+        <tbody id="mcRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="mh-cols" style="margin-top:8px">
+    <div class="mh-box">
+      <h4>Saved Macros</h4>
+      <div style="margin:0 0 6px"><button type="button" id="mcSaveBtn" class="go" style="width:100%">Save Current Macro</button></div>
+      <div id="mcSavedList" style="max-height:140px;overflow:auto"></div>
+    </div>
+    <div class="mh-box">
+      <h4>Import / Export Macro Code</h4>
+      <textarea id="mcCode" placeholder="Paste macro JSON code here or click Export..." style="height:82px;font-size:12px"></textarea>
+      <div style="margin:4px 0 0">
+        <button type="button" id="mcExportBtn" style="flex:1">Export Code</button>
+        <button type="button" id="mcCopyBtn">Copy</button>
+        <button type="button" id="mcImportBtn" class="go" style="flex:1">Import Code</button>
+      </div>
     </div>
   </div>
 </dialog>
@@ -455,124 +532,105 @@ loadMh();
 
 function activeCheatNames(){
   const a=[];
+  if(macro.mode==='rec')a.push('REC');
+  if(macro.mode==='play')a.push('BOT');
   if(MH.speed!==1)a.push(MH.speed+'x');
   if(MH.noclip)a.push('Noclip');
   if(MH.jumpHack)a.push('JumpHack');
   if(MH.noSpike)a.push('NoSpike');
-  if(MH.noSolidKill)a.push('NoWallKill');
+  if(MH.noSolidKill)a.push('NoSolid');
   if(MH.autoHold)a.push('AutoHold');
   if(MH.forceMode!=='none')a.push('Mode:'+MH.forceMode);
-  if(MH.forceGrav!=='none')a.push('Grav');
+  if(MH.forceGrav!=='none')a.push('Grav:'+MH.forceGrav);
   if(MH.forceMini!=='none')a.push('Size:'+MH.forceMini);
   if(MH.layoutMode)a.push('Layout');
   if(MH.noMirror)a.push('NoMirror');
   return a;
 }
 function isCheating(){
-  return MH.speed<1||MH.noclip||MH.jumpHack||MH.noSpike||MH.noSolidKill||MH.autoHold||MH.forceMode!=='none'||MH.forceGrav!=='none'||MH.forceMini!=='none'||MH.layoutMode||MH.noMirror;
+  return macro.mode==='play'||MH.speed<1||MH.noclip||MH.jumpHack||MH.noSpike||MH.noSolidKill||MH.autoHold||MH.forceMode!=='none'||MH.forceGrav!=='none'||MH.forceMini!=='none'||MH.layoutMode||MH.noMirror;
 }
 function syncMhUi(){
-  const map={
-    mhSpeedAudio:'speedAudio',mhSpeedPitch:'speedPitch',mhNoclip:'noclip',mhSafeMode:'safeMode',
-    mhInstantRespawn:'instantRespawn',mhAutoCp:'autoCp',mhJumpHack:'jumpHack',mhNoSpike:'noSpike',
-    mhNoSolidKill:'noSolidKill',mhAutoHold:'autoHold',mhHitboxes:'hitboxes',mhHitboxTrail:'hitboxTrail',
-    mhTrajectory:'trajectory',mhLayoutMode:'layoutMode',mhNoShake:'noShake',mhNoFlash:'noFlash',
-    mhNoPulse:'noPulse',mhNoMirror:'noMirror',mhHideAttempts:'hideAttempts',mhAccPct:'accPct',
-    mhRainbow:'rainbow',mhHideIcon:'hideIcon',mhNoTrail:'noTrail',
-    mhFpsLock:'fpsLock',mhZoomBypass:'zoomBypass',mhStackBypass:'stackBypass',mhFreeScroll:'freeScroll',mhShowTriggers:'showTriggers',
-    mhHudShow:'hudShow',mhHudNoclip:'hudNoclip',mhHudSpeed:'hudSpeed',mhHudPos:'hudPos',mhHudFps:'hudFps',mhHudActive:'hudActive'
-  };
-  for(const [id,key] of Object.entries(map))if($(id))$(id).checked=!!MH[key];
-  $('mhSpeedRange').value=MH.speed;$('mhSpeedNum').value=MH.speed;
+  $('mhSpeedRange').value=MH.speed;
+  $('mhSpeedNum').value=MH.speed;
+  const setChk=(id,val)=>{if($(id))$(id).checked=!!val};
+  setChk('mhSpeedAudio',MH.speedAudio);setChk('mhSpeedPitch',MH.speedPitch);
+  setChk('mhNoclip',MH.noclip);setChk('mhSafeMode',MH.safeMode);setChk('mhInstantRespawn',MH.instantRespawn);
+  setChk('mhAutoCp',MH.autoCp);setChk('mhJumpHack',MH.jumpHack);setChk('mhNoSpike',MH.noSpike);
+  setChk('mhNoSolidKill',MH.noSolidKill);setChk('mhAutoHold',MH.autoHold);
   $('mhForceMode').value=MH.forceMode;$('mhForceGrav').value=MH.forceGrav;$('mhForceMini').value=MH.forceMini;
-  $('mhCol1').value=MH.col1;$('mhCol2').value=MH.col2;$('mhHudCorner').value=MH.hudCorner;
-  if($('mhLevelFps'))$('mhLevelFps').value=String(levelFps);
-  if($('levelFpsSel'))$('levelFpsSel').value=String(levelFps);
+  setChk('mhHitboxes',MH.hitboxes);setChk('mhHitboxTrail',MH.hitboxTrail);setChk('mhTrajectory',MH.trajectory);
+  setChk('mhLayoutMode',MH.layoutMode);setChk('mhNoShake',MH.noShake);setChk('mhNoFlash',MH.noFlash);
+  setChk('mhNoPulse',MH.noPulse);setChk('mhNoMirror',MH.noMirror);setChk('mhHideAttempts',MH.hideAttempts);
+  setChk('mhAccPct',MH.accPct);setChk('mhRainbow',MH.rainbow);setChk('mhHideIcon',MH.hideIcon);
+  setChk('mhNoTrail',MH.noTrail);$('mhCol1').value=MH.col1;$('mhCol2').value=MH.col2;
+  $('mhLevelFps').value=String(levelFps);
+  setChk('mhFpsLock',MH.fpsLock);setChk('mhZoomBypass',MH.zoomBypass);setChk('mhStackBypass',MH.stackBypass);
+  setChk('mhFreeScroll',MH.freeScroll);setChk('mhShowTriggers',MH.showTriggers);
+  setChk('mhHudShow',MH.hudShow);setChk('mhHudNoclip',MH.hudNoclip);setChk('mhHudSpeed',MH.hudSpeed);
+  setChk('mhHudPos',MH.hudPos);setChk('mhHudFps',MH.hudFps);setChk('mhHudActive',MH.hudActive);
+  $('mhHudCorner').value=MH.hudCorner;
   boxes=MH.hitboxes;
-  $('cheatHud').className=MH.hudCorner==='tl'?'':MH.hudCorner;
-}
-function setSpeedhack(val){
-  const v=Math.max(0.05,Math.min(5,Math.round((+val||1)*100)/100));
-  MH.speed=v;
-  $('mhSpeedRange').value=Math.max(0.1,Math.min(3,v));
-  $('mhSpeedNum').value=v;
-  if(audioEl&&!audioEl.paused&&MH.speedAudio){
-    audioEl.playbackRate=Math.max(0.25,Math.min(4,v));
-    if('preservesPitch' in audioEl)audioEl.preservesPitch=!MH.speedPitch;
-  }
-  saveMh();
 }
 function bindMhControls(){
-  const bindChk=(id,key,cb)=>{const el=$(id);if(!el)return;el.onchange=e=>{MH[key]=e.target.checked;saveMh();if(cb)cb(MH[key])}};
-  bindChk('mhSpeedAudio','speedAudio',()=>setSpeedhack(MH.speed));
-  bindChk('mhSpeedPitch','speedPitch',()=>setSpeedhack(MH.speed));
-  bindChk('mhNoclip','noclip');
-  bindChk('mhSafeMode','safeMode');
-  bindChk('mhInstantRespawn','instantRespawn');
-  bindChk('mhAutoCp','autoCp');
-  bindChk('mhJumpHack','jumpHack');
-  bindChk('mhNoSpike','noSpike');
-  bindChk('mhNoSolidKill','noSolidKill');
-  bindChk('mhAutoHold','autoHold');
+  const setSpeed=v=>{
+    const sp=Math.max(0.05,Math.min(5,+v||1));
+    MH.speed=Number(sp.toFixed(2));
+    $('mhSpeedRange').value=Math.min(3,MH.speed);
+    $('mhSpeedNum').value=MH.speed;
+    saveMh();
+    if(mode==='play'&&P&&!P.dead&&!P.won)startMusicFromX(P.icons[0].x);
+    else if(syncTest)startMusicFromX(syncX);
+  };
+  $('mhSpeedRange').oninput=e=>setSpeed(e.target.value);
+  $('mhSpeedNum').onchange=e=>setSpeed(e.target.value);
+  document.querySelectorAll('#mhDlg [data-sp]').forEach(b=>b.onclick=()=>setSpeed(b.dataset.sp));
+  const bindChk=(id,key,cb)=>{if($(id))$(id).onchange=e=>{MH[key]=e.target.checked;saveMh();if(cb)cb(e.target.checked)}};
+  bindChk('mhSpeedAudio','speedAudio');bindChk('mhSpeedPitch','speedPitch');
+  bindChk('mhNoclip','noclip');bindChk('mhSafeMode','safeMode');bindChk('mhInstantRespawn','instantRespawn');
+  bindChk('mhAutoCp','autoCp');bindChk('mhJumpHack','jumpHack');bindChk('mhNoSpike','noSpike');
+  bindChk('mhNoSolidKill','noSolidKill');bindChk('mhAutoHold','autoHold');
   bindChk('mhHitboxes','hitboxes',v=>{boxes=v;sync()});
   bindChk('mhHitboxTrail','hitboxTrail',v=>{if(!v)hbTrail=[]});
-  bindChk('mhTrajectory','trajectory');
-  bindChk('mhLayoutMode','layoutMode');
-  bindChk('mhNoShake','noShake');
-  bindChk('mhNoFlash','noFlash');
-  bindChk('mhNoPulse','noPulse');
-  bindChk('mhNoMirror','noMirror');
-  bindChk('mhHideAttempts','hideAttempts');
-  bindChk('mhAccPct','accPct');
-  bindChk('mhRainbow','rainbow');
-  bindChk('mhHideIcon','hideIcon');
-  bindChk('mhNoTrail','noTrail');
-  bindChk('mhFpsLock','fpsLock');
-  bindChk('mhZoomBypass','zoomBypass');
-  bindChk('mhStackBypass','stackBypass');
-  bindChk('mhFreeScroll','freeScroll');
-  bindChk('mhShowTriggers','showTriggers');
-  bindChk('mhHudShow','hudShow');
-  bindChk('mhHudNoclip','hudNoclip');
-  bindChk('mhHudSpeed','hudSpeed');
-  bindChk('mhHudPos','hudPos');
-  bindChk('mhHudFps','hudFps');
-  bindChk('mhHudActive','hudActive');
-  $('mhSpeedRange').oninput=e=>setSpeedhack(e.target.value);
-  $('mhSpeedNum').onchange=e=>setSpeedhack(e.target.value);
-  for(const b of $('mhDlg').querySelectorAll('[data-sp]'))b.onclick=()=>setSpeedhack(b.dataset.sp);
+  bindChk('mhTrajectory','trajectory');bindChk('mhLayoutMode','layoutMode');
+  bindChk('mhNoShake','noShake');bindChk('mhNoFlash','noFlash');bindChk('mhNoPulse','noPulse');
+  bindChk('mhNoMirror','noMirror');bindChk('mhHideAttempts','hideAttempts');bindChk('mhAccPct','accPct');
+  bindChk('mhRainbow','rainbow');bindChk('mhHideIcon','hideIcon');bindChk('mhNoTrail','noTrail');
+  bindChk('mhFpsLock','fpsLock',v=>say(v?'Framerate locked to '+levelFps+' FPS':'Framerate unlocked (native VSync)'));
+  bindChk('mhZoomBypass','zoomBypass');bindChk('mhStackBypass','stackBypass');
+  bindChk('mhFreeScroll','freeScroll');bindChk('mhShowTriggers','showTriggers');
+  bindChk('mhHudShow','hudShow');bindChk('mhHudNoclip','hudNoclip');bindChk('mhHudSpeed','hudSpeed');
+  bindChk('mhHudPos','hudPos');bindChk('mhHudFps','hudFps');bindChk('mhHudActive','hudActive');
   $('mhForceMode').onchange=e=>{MH.forceMode=e.target.value;saveMh()};
   $('mhForceGrav').onchange=e=>{MH.forceGrav=e.target.value;saveMh()};
   $('mhForceMini').onchange=e=>{MH.forceMini=e.target.value;saveMh()};
   $('mhCol1').oninput=e=>{MH.col1=e.target.value;saveMh()};
   $('mhCol2').oninput=e=>{MH.col2=e.target.value;saveMh()};
-  $('mhHudCorner').onchange=e=>{MH.hudCorner=e.target.value;$('cheatHud').className=MH.hudCorner==='tl'?'':MH.hudCorner;saveMh()};
+  $('mhHudCorner').onchange=e=>{MH.hudCorner=e.target.value;saveMh()};
+  $('mhClearHbTrail').onclick=()=>{hbTrail=[];say('Cleared hitbox trail')};
   $('mhLevelFps').onchange=e=>setLevelFps(e.target.value);
   $('levelFpsSel').onchange=e=>setLevelFps(e.target.value);
-  $('mhClearHbTrail').onclick=()=>{hbTrail=[];say('Hitbox trail cleared')};
-  $('mhResetAll').onclick=()=>{Object.assign(MH,MH_DEFAULT);saveMh();syncMhUi();sync();say('MegaHack reset to defaults')};
+  $('mhResetAll').onclick=()=>{Object.assign(MH,MH_DEFAULT);setLevelFps(60,true);boxes=false;hbTrail=[];saveMh();syncMhUi();sync();say('MegaHack reset to default')};
 }
 bindMhControls();
-syncMhUi();
 
 function updateCheatHud(){
   const hud=$('cheatHud');
+  hud.className=MH.hudCorner;
   if(!MH.hudShow){hud.hidden=true;return}
   hud.hidden=false;
   const lines=[];
-  if(MH.hudNoclip&&mode==='play'&&P){
-    const acc=P.totalTicks>0?((P.totalTicks-P.noclipTicks)/P.totalTicks*100):100;
-    lines.push(`<b>Accuracy:</b> ${acc.toFixed(2)}% | <b>Deaths:</b> ${P.noclipDeaths}`);
-  }
-  if(MH.hudSpeed)lines.push(`<b>Speed:</b> ${MH.speed.toFixed(2)}x`);
-  if(MH.hudPos){
-    if(mode==='play'&&P&&P.icons[0])lines.push(`<b>Pos:</b> X ${P.icons[0].x.toFixed(2)}  Y ${P.icons[0].y.toFixed(2)}${P.dual?' [DUAL]':''}`);
-    else if(hover)lines.push(`<b>Cursor:</b> X ${hover[0]}  Y ${hover[1]}`);
-  }
-  if(MH.hudFps){
-    const shownFps=MH.fpsLock?Math.min(fpsVal,levelFps):fpsVal;
-    const physRate=Math.max(240,levelFps);
-    lines.push(`<b>FPS:</b> ${shownFps}/${levelFps} ${MH.fpsLock?'🔒':''} | <b>TPS:</b> ${Math.round(physRate*MH.speed)}`);
+  if(MH.hudFps)lines.push(`FPS: <b>${fpsVal}/${levelFps}</b>${MH.fpsLock?' 🔒':''} (${Math.max(240,levelFps)} TPS)`);
+  if(MH.hudSpeed&&MH.speed!==1)lines.push(`Speed: <b>${MH.speed}x</b>`);
+  if(macro.mode==='rec')lines.push(`Macro: <span class="warn">● REC</span> (${macro.events.length} ev)`);
+  else if(macro.mode==='play')lines.push(`Macro: <b>▶ BOT</b> (${macro.playIdx}/${macro.events.length})`);
+  if(mode==='play'&&P){
+    const pl=P.icons[0];
+    if(MH.hudPos)lines.push(`Pos: <b>${pl.x.toFixed(2)}, ${pl.y.toFixed(2)}</b>`);
+    if(MH.hudNoclip&&MH.noclip){
+      const acc=P.totalTicks?Math.max(0,(1-P.noclipTicks/P.totalTicks)*100):100;
+      lines.push(`Accuracy: <b>${acc.toFixed(2)}%</b> | Deaths: <b>${P.noclipDeaths}</b>`);
+    }
   }
   if(MH.hudActive){
     const ch=activeCheatNames();
@@ -581,6 +639,292 @@ function updateCheatHud(){
   hud.innerHTML=lines.join('<br>');
   if(!lines.length)hud.hidden=true;
 }
+
+/* ============================================================================
+   TAS MACRO RECORDER, PLAYER, VISUAL EDITOR & IMPORT/EXPORT MANAGER
+   - Stores exact tick & X-coordinate hold/release events ([tick, x, heldState]).
+   - Supports Practice Mode checkpoint splicing (automatically truncates recorded
+     events back to the checkpoint tick when respawning in Practice Mode!).
+   - Visual editor lets users add, edit ticks/X/actions/hold durations, shift
+     timings, delete events, save macros locally, and copy/import JSON codes.
+   ============================================================================ */
+const macro={
+  mode:'off',      // 'off' | 'rec' | 'play'
+  name:'My Macro',
+  syncBy:'tick',   // 'tick' | 'x'
+  tps:240,
+  fps:60,
+  events:[],       // [{t: number, x: number, h: 0|1}]
+  playIdx:0,
+  botHeld:false,
+  lastRecState:false
+};
+
+function macroSetMode(m,silent=false){
+  macro.mode=m;
+  if($('mcMode'))$('mcMode').value=m;
+  if(ACTS.macro)ACTS.macro.classList.toggle('on',m!=='off');
+  if(!silent){
+    if(m==='rec')say('Macro Recording armed — press Play to record inputs');
+    else if(m==='play')say(`Macro Playback armed (${macro.events.length} events)`);
+    else say('Macro Bot turned off');
+  }
+}
+
+function macroResetRun(cpTick=null){
+  macro.playIdx=0;
+  macro.botHeld=false;
+  if(macro.mode==='rec'){
+    if(cpTick!==null&&practice){
+      /* Splice macro at practice checkpoint tick so practice runs build clean TAS macros */
+      macro.events=macro.events.filter(ev=>ev.t<cpTick);
+      const lastEv=macro.events[macro.events.length-1];
+      macro.lastRecState=lastEv?!!lastEv.h:false;
+    }else{
+      macro.events=[];
+      macro.tps=Math.max(240,levelFps);
+      macro.fps=levelFps;
+      macro.lastRecState=false;
+    }
+  }else if(macro.mode==='play'){
+    macro.events.sort((a,b)=>(macro.syncBy==='x'?a.x-b.x:a.t-b.t));
+    if(cpTick!==null&&practice){
+      while(macro.playIdx<macro.events.length){
+        const ev=macro.events[macro.playIdx];
+        if((macro.syncBy==='x'?ev.x:ev.t)>=cpTick)break;
+        macro.botHeld=!!ev.h;
+        macro.playIdx++;
+      }
+    }
+  }
+}
+
+function macroTickBeforePhysics(tick,leadX,manualHeld){
+  if(macro.mode==='rec'){
+    if(manualHeld!==macro.lastRecState){
+      macro.events.push({t:tick,x:Number(leadX.toFixed(4)),h:manualHeld?1:0});
+      macro.lastRecState=manualHeld;
+    }
+    return manualHeld;
+  }
+  if(macro.mode==='play'){
+    let pressedThisTick=false;
+    while(macro.playIdx<macro.events.length){
+      const ev=macro.events[macro.playIdx];
+      const cond=macro.syncBy==='x'?(leadX>=ev.x-1e-6):(tick>=ev.t);
+      if(!cond)break;
+      const nextH=!!ev.h;
+      if(nextH&&!macro.botHeld)pressedThisTick=true;
+      macro.botHeld=nextH;
+      macro.playIdx++;
+    }
+    if(pressedThisTick)fresh=true;
+    return macro.botHeld;
+  }
+  return manualHeld;
+}
+
+function macroNormalize(){
+  macro.events.sort((a,b)=>a.t-b.t);
+  const out=[];
+  let prev=null;
+  for(const ev of macro.events){
+    const h=ev.h?1:0;
+    if(prev&&prev.h===h)continue;
+    const clean={t:Math.max(0,Math.round(ev.t)),x:Number((+ev.x||0).toFixed(4)),h};
+    out.push(clean);
+    prev=clean;
+  }
+  macro.events=out;
+}
+
+function encodeMacro(){
+  return JSON.stringify({
+    v:1,
+    name:($('mcName')?.value||macro.name||'My Macro').slice(0,40),
+    level:$('name').value||'My level',
+    tps:macro.tps||Math.max(240,levelFps),
+    fps:macro.fps||levelFps,
+    syncBy:macro.syncBy,
+    events:macro.events.map(e=>[e.t,e.x,e.h])
+  });
+}
+
+function decodeMacro(raw){
+  const j=JSON.parse(raw);
+  if(!j||!Array.isArray(j.events))throw new Error('Invalid macro format');
+  const events=j.events.map(item=>{
+    if(Array.isArray(item))return {t:Math.max(0,Math.round(+item[0]||0)),x:Number((+item[1]||0).toFixed(4)),h:item[2]?1:0};
+    return {t:Math.max(0,Math.round(+item.t||0)),x:Number((+item.x||0).toFixed(4)),h:item.h?1:0};
+  });
+  return {
+    name:String(j.name||'Imported Macro').slice(0,40),
+    tps:Math.max(60,Math.min(1000,+j.tps||240)),
+    fps:[30,60,120,144,240].includes(+j.fps)?+j.fps:60,
+    syncBy:j.syncBy==='x'?'x':'tick',
+    events
+  };
+}
+
+function getSavedMacros(){
+  try{return JSON.parse(localStorage.getItem('spikeline_macros'))||{}}catch(e){return {}}
+}
+function putSavedMacros(obj){
+  try{localStorage.setItem('spikeline_macros',JSON.stringify(obj))}catch(e){}
+}
+
+function renderMacroEditor(){
+  if(!$('macroDlg'))return;
+  $('mcMode').value=macro.mode;
+  $('mcName').value=macro.name;
+  $('mcSyncBy').value=macro.syncBy;
+  $('mcStats').textContent=`Events: ${macro.events.length} | Recorded TPS: ${macro.tps} | Target FPS: ${macro.fps} | Level: ${$('name').value}`;
+  const tbody=$('mcRows');
+  tbody.textContent='';
+  if(!macro.events.length){
+    const tr=document.createElement('tr');
+    tr.innerHTML='<td colspan="6" style="text-align:center;opacity:.7;padding:10px">No macro events yet. Arm <b>Record</b> and play the level, or click <b>+ Add Event</b>.</td>';
+    tbody.append(tr);
+  }else{
+    macro.events.forEach((ev,i)=>{
+      const tr=document.createElement('tr');
+      if(mode==='play'&&macro.mode==='play'&&macro.playIdx===i+1)tr.className='cur';
+      const nextEv=macro.events[i+1];
+      const holdDur=ev.h?(nextEv?Math.max(1,nextEv.t-ev.t):24):0;
+
+      const tdIdx=document.createElement('td');tdIdx.textContent=i+1;
+      const tdTick=document.createElement('td');
+      const inT=document.createElement('input');inT.type='number';inT.min=0;inT.step=1;inT.value=ev.t;inT.style.width='68px';
+      inT.onchange=()=>{ev.t=Math.max(0,Math.round(+inT.value||0));ev.x=Number(((ev.t/macro.tps)*SPEEDS[1]).toFixed(4));macro.events.sort((a,b)=>a.t-b.t);renderMacroEditor()};
+      tdTick.append(inT);
+
+      const tdX=document.createElement('td');
+      const inX=document.createElement('input');inX.type='number';inX.min=0;inX.step=0.05;inX.value=ev.x;inX.style.width='74px';
+      inX.onchange=()=>{ev.x=Math.max(0,Number((+inX.value||0).toFixed(4)));renderMacroEditor()};
+      tdX.append(inX);
+
+      const tdAct=document.createElement('td');
+      const selH=document.createElement('select');
+      selH.innerHTML='<option value="1">PRESS / HOLD</option><option value="0">RELEASE</option>';
+      selH.value=String(ev.h);
+      selH.onchange=()=>{ev.h=+selH.value;renderMacroEditor()};
+      tdAct.append(selH);
+
+      const tdDur=document.createElement('td');
+      if(ev.h){
+        const inD=document.createElement('input');inD.type='number';inD.min=1;inD.step=1;inD.value=holdDur;inD.style.width='58px';
+        inD.title='Duration in ticks before release';
+        inD.onchange=()=>{
+          const dur=Math.max(1,Math.round(+inD.value||1));
+          if(nextEv&&!nextEv.h)nextEv.t=ev.t+dur;
+          else macro.events.splice(i+1,0,{t:ev.t+dur,x:Number((((ev.t+dur)/macro.tps)*SPEEDS[1]).toFixed(4)),h:0});
+          renderMacroEditor();
+        };
+        tdDur.append(inD);
+      }else{
+        tdDur.textContent='—';
+      }
+
+      const tdOps=document.createElement('td');
+      tdOps.style.whiteSpace='nowrap';
+      const bUp=document.createElement('button');bUp.textContent='-1t';bUp.title='Nudge 1 tick earlier';bUp.style.padding='2px 5px';
+      bUp.onclick=()=>{ev.t=Math.max(0,ev.t-1);renderMacroEditor()};
+      const bDn=document.createElement('button');bDn.textContent='+1t';bDn.title='Nudge 1 tick later';bDn.style.padding='2px 5px';bDn.style.marginLeft='3px';
+      bDn.onclick=()=>{ev.t+=1;renderMacroEditor()};
+      const bDel=document.createElement('button');bDel.textContent='✕';bDel.title='Delete event';bDel.style.padding='2px 5px';bDel.style.marginLeft='3px';
+      bDel.onclick=()=>{macro.events.splice(i,1);renderMacroEditor()};
+      tdOps.append(bUp,bDn,bDel);
+
+      tr.append(tdIdx,tdTick,tdX,tdAct,tdDur,tdOps);
+      tbody.append(tr);
+    });
+  }
+  renderSavedMacrosList();
+}
+
+function renderSavedMacrosList(){
+  const box=$('mcSavedList');if(!box)return;
+  const all=Object.entries(getSavedMacros()).sort((a,b)=>(b[1].savedAt||0)-(a[1].savedAt||0));
+  box.textContent=all.length?'':'No saved macros yet.';
+  for(const [mid,item] of all){
+    const row=document.createElement('div');row.className='mc-saved-row';
+    const lbl=document.createElement('span');lbl.style.flex='1';lbl.style.overflow='hidden';lbl.style.textOverflow='ellipsis';
+    lbl.textContent=`${item.name} (${(item.events||[]).length} ev)`;
+    const loadBtn=document.createElement('button');loadBtn.textContent='Load';loadBtn.style.padding='3px 7px';
+    loadBtn.onclick=()=>{
+      const d=decodeMacro(JSON.stringify(item));
+      macro.name=d.name;macro.tps=d.tps;macro.fps=d.fps;macro.syncBy=d.syncBy;macro.events=d.events;
+      macroSetMode('play',true);
+      renderMacroEditor();
+      say('Loaded macro: '+macro.name);
+    };
+    const delBtn=document.createElement('button');delBtn.textContent='Del';delBtn.style.padding='3px 7px';
+    delBtn.onclick=()=>{const s=getSavedMacros();delete s[mid];putSavedMacros(s);renderSavedMacrosList()};
+    row.append(lbl,loadBtn,delBtn);
+    box.append(row);
+  }
+}
+
+function openMacroDlg(){
+  renderMacroEditor();
+  $('macroDlg').showModal();
+}
+
+$('mcMode').onchange=e=>macroSetMode(e.target.value);
+$('mcName').oninput=e=>{macro.name=e.target.value.slice(0,40)};
+$('mcSyncBy').onchange=e=>{macro.syncBy=e.target.value};
+$('mcPlayNow').onclick=()=>{
+  if(!macro.events.length){say('No macro events recorded or loaded yet');return}
+  macroSetMode('play',true);
+  $('macroDlg').close();
+  start(Math.max(0,...Object.keys(lv).filter(k=>lv[k]==='T').map(k=>parseKey(k)[0])));
+};
+$('mcClearBtn').onclick=()=>{macro.events=[];macro.playIdx=0;renderMacroEditor();say('Macro cleared')};
+$('mcCleanBtn').onclick=()=>{macroNormalize();renderMacroEditor();say('Removed redundant macro events')};
+$('mcAddEvt').onclick=()=>{
+  const last=macro.events[macro.events.length-1];
+  const nextT=last?last.t+20:0;
+  const nextH=last?(last.h?0:1):1;
+  macro.events.push({t:nextT,x:Number(((nextT/macro.tps)*SPEEDS[1]).toFixed(4)),h:nextH});
+  renderMacroEditor();
+};
+$('mcShiftTick').onclick=()=>{
+  const delta=1;
+  for(const ev of macro.events)ev.t=Math.max(0,ev.t+delta);
+  renderMacroEditor();
+  say('Shifted all macro events by +1 tick');
+};
+$('mcSaveBtn').onclick=()=>{
+  const all=getSavedMacros();
+  const key='m_'+Date.now().toString(36);
+  const parsed=JSON.parse(encodeMacro());
+  parsed.savedAt=Date.now();
+  all[key]=parsed;
+  putSavedMacros(all);
+  renderSavedMacrosList();
+  say('Saved macro: '+parsed.name);
+};
+$('mcExportBtn').onclick=()=>{
+  $('mcCode').value=encodeMacro();
+  $('mcCode').select();
+  say('Exported macro code');
+};
+$('mcCopyBtn').onclick=()=>{
+  if(!$('mcCode').value)$('mcCode').value=encodeMacro();
+  $('mcCode').select();
+  try{document.execCommand('copy');say('Macro code copied to clipboard')}catch(e){say('Select the code box and copy')}
+};
+$('mcImportBtn').onclick=()=>{
+  try{
+    const d=decodeMacro($('mcCode').value);
+    macro.name=d.name;macro.tps=d.tps;macro.fps=d.fps;macro.syncBy=d.syncBy;macro.events=d.events;
+    macroSetMode('play',true);
+    renderMacroEditor();
+    say(`Imported macro "${d.name}" (${d.events.length} events)`);
+  }catch(e){
+    say('Invalid macro JSON code');
+  }
+};
 
 /* Selection, Mirror, Categories & Serialization */
 function mirror(){
@@ -771,8 +1115,9 @@ act('same','Select same type',()=>{const t=new Set([...sel].map(k=>lv[k]));sel=n
 act('cut','Cut',()=>{copySel();erase()});
 act('music','Music',()=>$('musicDlg').showModal());
 act('sync','Test Sync',toggleSyncTest);
+act('macro','Macro',openMacroDlg);
 act('mh','MegaHack',()=>{syncMhUi();$('mhDlg').showModal()});
-act('help','Shortcuts',()=>say('Tab: MegaHack | 1/2/3: Build/Edit/Del | G: Snap (1/0.5/0.25/0.1) | R/T/Y: Rot 90°/45°/5° | M: Test Sync | Enter: Play'));
+act('help','Shortcuts',()=>say('Tab: MegaHack | B: Macro Bot | 1/2/3: Build/Edit/Del | G: Snap | R/T/Y: Rot 90°/45°/5° | M: Sync | Enter: Play'));
 act('bg','Background',()=>{bg=(bg+1)%BGS.length;changed()});
 act('hit','Hitboxes',()=>{boxes=!boxes;MH.hitboxes=boxes;saveMh()});
 act('prac','Practice',()=>{practice=!practice;cps=[]});
@@ -783,6 +1128,7 @@ function sync(){
   for(const k of ['build','edit','del'])ACTS[k].classList.toggle('on',tab===k);
   ACTS.guide.classList.toggle('on',guide);ACTS.swipe.classList.toggle('on',swipe);ACTS.hit.classList.toggle('on',boxes);ACTS.prac.classList.toggle('on',practice);
   ACTS.sync.classList.toggle('on',syncTest);
+  if(ACTS.macro)ACTS.macro.classList.toggle('on',macro.mode!=='off');
   ACTS.snapEd.textContent='Snap: '+snap;
   if($('snapBtn'))$('snapBtn').textContent='Snap: '+snap;
   for(const k of ['l','r','u','dn','snapEd','dup','rm','cc','cut','same','rot90','rot45','rot5'])ACTS[k].hidden=tab!=='edit';
@@ -790,7 +1136,7 @@ function sync(){
 }
 $('modes').append(ACTS.build,ACTS.edit,ACTS.del);
 const pause=document.createElement('button');pause.textContent='❚❚';pause.title='Menu';pause.onclick=()=>$('menu').showModal();
-$('tl').append($('undo'),ACTS.redo,ACTS.mh);
+$('tl').append($('undo'),ACTS.redo,ACTS.mh,ACTS.macro);
 $('tr').append(ACTS.cp,ACTS.uncp,ACTS.sync,ACTS.music,$('play'),pause);
 $('side').append(ACTS.in,ACTS.out,ACTS.swipe);
 $('stage').append($('pos'),$('msg'));$('mtop').append($('name'));
@@ -950,9 +1296,11 @@ function reset(){
   const c=practice&&cps[cps.length-1];
   if(c){
     P=clonePlayState(c);
+    macroResetRun(P.totalTicks);
     startMusicFromX(P.icons[0].x);
     return;
   }
+  macroResetRun(null);
   const initMode=MH.forceMode!=='none'?MH.forceMode:'cube';
   const initGrav=MH.forceGrav!=='none'?+MH.forceGrav:1;
   const initMini=MH.forceMini!=='none'?(MH.forceMini==='mini'):false;
@@ -985,9 +1333,10 @@ $('play').onclick=()=>mode==='edit'?start(Math.max(0,...Object.keys(lv).filter(k
 $('from').onclick=()=>start(Math.floor(camX+2));
 
 addEventListener('keydown',e=>{
-  if(e.target.matches('input,textarea,select')||$('dlg').open||$('menu').open||$('musicDlg').open)return;
+  if(e.target.matches('input,textarea,select')||$('dlg').open||$('menu').open||$('musicDlg').open||$('macroDlg').open)return;
   if(e.key==='Tab'){e.preventDefault();if($('mhDlg').open)$('mhDlg').close();else{syncMhUi();$('mhDlg').showModal()}return}
   if($('mhDlg').open)return;
+  if(e.code==='KeyB'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();openMacroDlg();return}
   if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();save();return}
   if((e.ctrlKey||e.metaKey)&&(e.key==='z'||e.key==='y')){e.preventDefault();if(mode==='edit')e.key==='z'?revert(undo,redo):revert(redo,undo);return}
   if(mode==='edit'&&(e.ctrlKey||e.metaKey)&&(e.key==='c'||e.key==='v')){e.preventDefault();e.key==='c'?copySel():paste();return}
@@ -1027,9 +1376,9 @@ function killPlayer(){
 function step(dt){
   if(P.dead){P.dead-=dt;if(P.dead<=0){attempts++;reset()}return}
   if(P.won)return;
+  const effHeld=macroTickBeforePhysics(P.totalTicks,P.icons[0].x,held||MH.autoHold);
   P.totalTicks++;
   P.hitThisTick=false;
-  const effHeld=held||MH.autoHold;
   const leadX=P.icons[0].x;
   const speed=SPEEDS[P.sp];
   for(const n of ['shake','flash','pulse'])P[n]=Math.max(0,P[n]-dt);
@@ -1498,7 +1847,8 @@ function draw(){
   g.fillStyle='#f1efff';g.textAlign='center';g.font='700 18px "Chakra Petch",sans-serif';
   const pctStr=MH.accPct?rawPct.toFixed(2)+'%':Math.floor(rawPct)+'%';
   const attStr=MH.hideAttempts?'':`Attempt ${attempts}  `;
-  g.fillText(P.won?'Level complete! Press Stop to keep editing.':`${attStr}${pctStr}${P.dual?'  [DUAL]':''}${P.mirror&&!MH.noMirror?'  [MIRROR]':''}`,w/2,26);
+  const botTag=macro.mode==='rec'?'  [REC]':macro.mode==='play'?'  [BOT]':'';
+  g.fillText(P.won?'Level complete! Press Stop to keep editing.':`${attStr}${pctStr}${P.dual?'  [DUAL]':''}${P.mirror&&!MH.noMirror?'  [MIRROR]':''}${botTag}`,w/2,26);
 }
 
 $('pos').oninput=e=>{if(mode==='edit')camX=+e.target.value};$('pos').onchange=e=>e.target.blur();
