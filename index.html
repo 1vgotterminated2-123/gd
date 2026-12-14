@@ -880,6 +880,7 @@ $('syncTestBtn').onclick=toggleSyncTest;$('stopAudioBtn').onclick=stopMusic;
    OBJECT & ROTATION DEFINITIONS (5°, 45°, 90° -> 72 steps)
    ========================================================= */
 function wipe(){undo=[];redo=[];sel.clear();trail=[];hitboxHistory=[];camX=-2;camY=0}
+const H=12;
 let lv={},id=newId(),tool='b',camX=-2,mode='edit',P,held=false,fresh=false,dirty=false,T=40,attempts=1,startX=0;
 function newId(){return 'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function say(t){$('msg').textContent=t}
